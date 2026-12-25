@@ -1,0 +1,25 @@
+[Unit]
+Description=paycore Console (card platform API bridge)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/paycore
+Environment=PAYCORE_HOME=/opt/paycore
+Environment=PAYCORE_MODULES=/opt/paycore/modules
+Environment=PAYCORE_PYTHON=/opt/paycore/venv/bin/python
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/paycore/venv/bin/python -m uvicorn app.server:app --host 127.0.0.1 --port 8787 --log-level warning
+Restart=always
+RestartSec=3
+KillSignal=SIGTERM
+TimeoutStopSec=30
+LimitNOFILE=65535
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=paycore-console
+
+[Install]
+WantedBy=multi-user.target

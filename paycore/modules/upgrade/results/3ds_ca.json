@@ -1,0 +1,8 @@
+{
+ "done": true,
+ "result": {
+  "ok": false,
+  "exception": "ReferenceError: Stripe is not defined"
+ },
+ "screenshot": "/opt/paycore/modules/upgrade/results/3ds_ca_final.png"
+}

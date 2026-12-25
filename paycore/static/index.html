@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>paycore 控制台</title>
+<link rel="preload" href="/static/app.js?v=0b2f8a01d7" as="script">
+<style>
+  :root{
+    --bg:#080b10;
+    --panel:#0e141c;
+    --line:#1e2836;
+    --line-soft:#172031;
+    --text:#dbe4f0;
+    --text-dim:#8496ad;
+    --text-faint:#5b6b80;
+    --jade:#2ee6a8;
+    --jade-dim:rgba(46,230,168,.12);
+    --amber:#f5a524;
+    --amber-dim:rgba(245,165,36,.12);
+    --rose:#ff5f6d;
+    --rose-dim:rgba(255,95,109,.12);
+    --iris:#7c8cff;
+    --iris-dim:rgba(124,140,255,.12);
+    --mono:"JetBrains Mono","Cascadia Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    --sans:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    background:
+      linear-gradient(rgba(255,255,255,.022) 1px,transparent 1px) 0 0/100% 32px,
+      linear-gradient(90deg,rgba(255,255,255,.022) 1px,transparent 1px) 0 0/32px 100%,
+      radial-gradient(1100px 600px at 78% -10%,rgba(46,230,168,.07),transparent 60%),
+      var(--bg);
+    color:var(--text);font:14px/1.5 var(--sans);-webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--jade);text-decoration:none}
+  button,input,select,textarea{font:inherit;color:inherit}
+  ::-webkit-scrollbar{width:9px;height:9px}
+  ::-webkit-scrollbar-thumb{background:#1d2836;border-radius:6px}
+
+  #login{position:fixed;inset:0;display:grid;place-items:center;background:rgba(6,9,13,.86);z-index:60}
+  #login .box{width:min(400px,92vw);border:1px solid var(--line);background:linear-gradient(180deg,#0f1620,#0b1119);padding:34px 30px;border-radius:14px}
+  #login h1{margin:0 0 4px;font:600 20px/1.2 var(--mono)}
+  #login p{margin:0 0 22px;color:var(--text-faint);font-size:12.5px}
+
+  #app{display:none;grid-template-columns:212px 1fr;min-height:100vh}
+  #app.on{display:grid}
+  aside{border-right:1px solid var(--line);background:linear-gradient(180deg,#0b1017,#090d13);padding:16px 12px;position:sticky;top:0;height:100vh;overflow:auto}
+  .logo{display:flex;align-items:center;gap:9px;padding:6px 8px 16px;font:600 14px/1 var(--mono)}
+  .logo .dot{width:8px;height:8px;border-radius:50%;background:var(--jade);box-shadow:0 0 12px var(--jade)}
+  .logo small{display:block;color:var(--text-faint);font-weight:400;font-size:10.5px;margin-top:3px}
+  nav{display:flex;flex-direction:column;gap:2px}
+  nav button{display:flex;align-items:center;gap:9px;width:100%;padding:9px 10px;border:1px solid transparent;border-radius:8px;background:none;color:var(--text-dim);cursor:pointer;text-align:left;transition:background .12s,color .12s}
+  nav button:hover{background:#0f1620;color:var(--text)}
+  nav button.on{background:var(--jade-dim);border-color:rgba(46,230,168,.28);color:#d8fff1}
+  nav .ico{width:16px;text-align:center;font-size:13px}
+  .side-foot{margin-top:18px;padding-top:14px;border-top:1px solid var(--line-soft);display:flex;flex-direction:column;gap:8px}
+  .side-foot .stat{display:flex;justify-content:space-between;font-size:11.5px;color:var(--text-faint)}
+  .side-foot .stat b{color:var(--text-dim);font-weight:500;font-family:var(--mono)}
+
+  main{padding:22px 26px 60px;max-width:1500px}
+  header.top{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:18px;flex-wrap:wrap}
+  header.top h2{margin:0;font:600 19px/1.2 var(--mono)}
+  header.top .sub{color:var(--text-faint);font-size:12px;margin-top:5px}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  #bar{position:fixed;top:0;left:0;height:2px;width:0;background:linear-gradient(90deg,var(--jade),var(--iris));z-index:90;transition:width .2s,opacity .3s;opacity:0}
+
+  .view{display:none}
+  .view.on{display:block}
+  .card{border:1px solid var(--line);background:linear-gradient(180deg,var(--panel),#0b1119);border-radius:12px;padding:16px 18px}
+  .card+.card{margin-top:14px}
+  .card h3{margin:0 0 12px;font:600 13px/1 var(--mono);color:#c9d6e6;display:flex;align-items:center;gap:8px}
+  .card h3 .tag{font:500 10.5px/1 var(--mono);color:var(--text-faint);border:1px solid var(--line);padding:3px 6px;border-radius:5px}
+  .grid{display:grid;gap:14px}
+  .g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+  @media(max-width:1080px){.g4,.g3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:720px){.g2,.g3,.g4{grid-template-columns:1fr}#app.on{grid-template-columns:1fr}aside{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line)}main{padding:16px}}
+
+  .kpi{border:1px solid var(--line);background:linear-gradient(180deg,var(--panel),#0b1119);border-radius:12px;padding:15px 16px}
+  .kpi .k{color:var(--text-faint);font-size:11.5px}
+  .kpi .v{font:600 24px/1.15 var(--mono);margin-top:9px}
+  .kpi .m{color:var(--text-faint);font-size:11.5px;margin-top:6px}
+
+  label.f{display:block;margin-bottom:12px}
+  label.f>span{display:block;font-size:12px;color:var(--text-dim);margin-bottom:6px}
+  label.f .hint{color:var(--text-faint);font-size:11px;margin-top:5px;display:block}
+  input[type=text],input[type=number],input[type=password],select,textarea{width:100%;padding:9px 11px;background:#0a0f16;border:1px solid var(--line);border-radius:8px;outline:none;transition:border-color .15s,box-shadow .15s}
+  input:focus,select:focus,textarea:focus{border-color:rgba(46,230,168,.45);box-shadow:0 0 0 3px rgba(46,230,168,.08)}
+  textarea{min-height:120px;resize:vertical;font-family:var(--mono);font-size:12.5px;line-height:1.55}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .row>*{flex:1 1 150px}
+  .btn{display:inline-flex;align-items:center;gap:7px;padding:9px 14px;border:1px solid var(--line);border-radius:8px;background:#121a24;cursor:pointer;transition:background .12s,border-color .12s;white-space:nowrap}
+  .btn:hover{border-color:#2b3a4d;background:#16202c}
+  .btn.primary{background:var(--jade);border-color:var(--jade);color:#04150e;font-weight:600}
+  .btn.primary:hover{background:#43f0b8}
+  .btn.warn{border-color:rgba(245,165,36,.4);color:#ffd28a;background:var(--amber-dim)}
+  .btn.danger{border-color:rgba(255,95,109,.4);color:#ffa5ac;background:var(--rose-dim)}
+  .btn.sm{padding:5px 9px;font-size:12px;border-radius:6px}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn.busy{position:relative;color:transparent}
+  .btn.busy::after{content:"";position:absolute;inset:0;margin:auto;width:13px;height:13px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{text-align:left;padding:9px 10px;color:var(--text-faint);font:500 11.5px/1 var(--mono);border-bottom:1px solid var(--line);white-space:nowrap}
+  td{padding:10px;border-bottom:1px solid var(--line-soft);vertical-align:middle}
+  tr:hover td{background:rgba(255,255,255,.012)}
+  .mono{font-family:var(--mono);font-size:12.5px}
+  .dim{color:var(--text-faint)}
+  .pill{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:20px;font-size:11.5px;border:1px solid transparent;white-space:nowrap}
+  .pill.s-completed,.pill.ok{color:#8ff0cd;background:var(--jade-dim);border-color:rgba(46,230,168,.3)}
+  .pill.s-failed,.pill.bad{color:#ffadb3;background:var(--rose-dim);border-color:rgba(255,95,109,.3)}
+  .pill.s-manual_review{color:#ffd28a;background:var(--amber-dim);border-color:rgba(245,165,36,.3)}
+  .pill.s-running{color:#c3ccff;background:var(--iris-dim);border-color:rgba(124,140,255,.3)}
+  .pill.s-queued,.pill.unk{color:#a8b8cc;background:rgba(255,255,255,.05);border-color:var(--line)}
+  .pill.s-canceled{color:var(--text-faint);background:rgba(255,255,255,.03);border-color:var(--line)}
+  .pill.sk{background:linear-gradient(90deg,rgba(255,255,255,.05),rgba(255,255,255,.12),rgba(255,255,255,.05));color:transparent;border:0;min-width:62px;height:17px}
+
+  .log{background:#070b10;border:1px solid var(--line);border-radius:10px;padding:12px 14px;font:12.2px/1.6 var(--mono);max-height:440px;overflow:auto;white-space:pre-wrap;word-break:break-all;color:#b9c8da}
+  .empty{color:var(--text-faint);padding:22px;text-align:center;font-size:12.5px}
+  .toast{position:fixed;right:18px;bottom:18px;display:flex;flex-direction:column;gap:8px;z-index:80}
+  .toast div{border:1px solid var(--line);background:#0f1620;border-radius:9px;padding:10px 14px;font-size:12.5px;max-width:380px;animation:in .18s ease}
+  .toast div.ok{border-color:rgba(46,230,168,.35)}
+  .toast div.bad{border-color:rgba(255,95,109,.4)}
+  @keyframes in{from{opacity:0;transform:translateY(6px)}}
+  details{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#0b1119}
+  details+details{margin-top:8px}
+  summary{cursor:pointer;font-size:12.5px;color:var(--text-dim)}
+  .kv{display:grid;grid-template-columns:150px 1fr;gap:6px 12px;font-size:12.5px;margin-top:10px}
+  .kv span{color:var(--text-faint)}
+  .kv b{font-weight:500;font-family:var(--mono);word-break:break-all}
+  .drawer{position:fixed;top:0;right:0;height:100vh;width:min(780px,95vw);background:#0a0f16;border-left:1px solid var(--line);z-index:70;padding:20px 22px;overflow:auto;box-shadow:-40px 0 80px -40px #000;animation:slide .18s ease}
+  @keyframes slide{from{transform:translateX(24px);opacity:.4}}
+  .drawer .head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:14px}
+  .hide{display:none!important}
+  .sep{height:1px;background:var(--line-soft);margin:14px 0}
+  .tiny{font-size:11.5px;color:var(--text-faint)}
+  code{font-family:var(--mono);font-size:12px;background:rgba(255,255,255,.045);padding:1px 5px;border-radius:4px}
+</style>
+</head>
+<body>
+<div id="bar"></div>
+
+<div id="login">
+  <form class="box" id="loginForm">
+    <h1>协议支付控制台</h1>
+    <p>口令见服务器 <code>/opt/paycore/data/initial-password.txt</code></p>
+    <label class="f"><span>口令</span><input type="password" id="loginPwd" autocomplete="current-password" required></label>
+    <button class="btn primary" style="width:100%;justify-content:center" type="submit">进入控制台</button>
+    <div id="loginErr" class="tiny" style="color:var(--rose);margin-top:10px;min-height:16px"></div>
+  </form>
+</div>
+
+<div id="app">
+  <aside>
+    <div class="logo"><span class="dot"></span><div>paycore<small>协议支付控制台</small></div></div>
+    <nav id="nav">
+      <button data-view="overview" class="on"><span class="ico">◈</span>总览</button>
+      <button data-view="new"><span class="ico">＋</span>新建任务</button>
+      <button data-view="tasks"><span class="ico">≡</span>任务列表</button>
+      <button data-view="proxies"><span class="ico">⇄</span>出口代理</button>
+      <button data-view="cards"><span class="ico">▤</span>卡台 / 卡库</button>
+      <button data-view="accounts"><span class="ico">◉</span>账号</button>
+      <button data-view="batchpay"><span class="ico">₱</span>批量支付</button>
+      <button data-view="mailbox"><span class="ico">✉</span>邮箱库</button>
+      <button data-view="settings"><span class="ico">⚙</span>设置</button>
+    </nav>
+    <div class="side-foot">
+      <div class="stat"><span>执行中</span><b id="sf-active">—</b></div>
+      <div class="stat"><span>出口健康</span><b id="sf-proxy">—</b></div>
+      <div class="stat"><span>任务</span><b id="sf-tasks">—</b></div>
+      <button class="btn sm" id="btnLogout" style="margin-top:4px;justify-content:center">退出登录</button>
+    </div>
+  </aside>
+
+  <main>
+    <header class="top">
+      <div>
+        <h2 id="viewTitle">总览</h2>
+        <div class="sub" id="viewSub"></div>
+      </div>
+      <div class="toolbar" id="viewTools"></div>
+    </header>
+    <div id="views"></div>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+<div id="drawerHost"></div>
+
+<script src="/static/app.js?v=0b2f8a01d7"></script>
+</body>
+</html>

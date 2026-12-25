@@ -1,0 +1,18 @@
+[Unit]
+Description=Outlook Register WebUI (register-engine protocol)
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/outlook-register
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONIOENCODING=utf-8
+ExecStart=/opt/outlook-register/.venv/bin/python start_webui.py --no-browser --host 127.0.0.1 --port 8765
+Restart=always
+RestartSec=5
+StandardOutput=append:/opt/outlook-register/logs/webui.out.log
+StandardError=append:/opt/outlook-register/logs/webui.err.log
+
+[Install]
+WantedBy=multi-user.target

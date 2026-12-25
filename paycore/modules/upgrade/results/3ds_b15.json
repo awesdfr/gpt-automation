@@ -1,0 +1,13 @@
+{
+ "done": true,
+ "result": {
+  "ok": false,
+  "status": null,
+  "error": {
+   "code": "card_declined",
+   "decline_code": "card_velocity_exceeded",
+   "message": "Your card was declined for making repeated attempts too frequently."
+  }
+ },
+ "screenshot": "/opt/paycore/modules/upgrade/results/3ds_b15_final.png"
+}

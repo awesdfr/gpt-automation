@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API Key 管理 · Outlook Register</title>
+<style>
+  :root{
+    --bg:#f5f6f8; --card:#fff; --line:#e3e6eb; --text:#1f2430; --muted:#7b8494;
+    --accent:#3b6df6; --ok:#1a9c5b; --warn:#c9821a; --bad:#d64545; --mono:ui-monospace,"SF Mono",Consolas,monospace;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{--bg:#16181d; --card:#1e2129; --line:#2c313c; --text:#e6e9ef; --muted:#8b93a3; --accent:#5a86ff;}
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+       font:14px/1.55 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 20px 60px}
+  header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:6px}
+  h1{font-size:20px;margin:0;font-weight:650;letter-spacing:.2px}
+  .sub{color:var(--muted);font-size:12.5px}
+  .bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:18px 0 14px}
+  button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);
+         color:var(--text);padding:7px 14px;border-radius:8px;transition:.15s}
+  button:hover{border-color:var(--accent);color:var(--accent)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.primary:hover{filter:brightness(1.06);color:#fff}
+  button.danger:hover{border-color:var(--bad);color:var(--bad)}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  select{font:inherit;padding:7px 10px;border-radius:8px;border:1px solid var(--line);
+         background:var(--card);color:var(--text)}
+  .cards{display:grid;gap:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+  .card.fail{border-color:var(--bad)}
+  .row1{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;align-items:center}
+  .email{font-weight:620;font-size:14.5px}
+  .tag{font-size:11.5px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
+  .tag.ok{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 40%,var(--line))}
+  .tag.warn{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 40%,var(--line))}
+  .keyline{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+  code{font-family:var(--mono);font-size:12.5px;background:color-mix(in srgb,var(--accent) 7%,transparent);
+       padding:4px 8px;border-radius:6px;word-break:break-all}
+  .kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 18px;margin-top:14px;
+      padding-top:14px;border-top:1px dashed var(--line)}
+  .kv div{min-width:0}
+  .kv .k{color:var(--muted);font-size:11.5px;margin-bottom:2px}
+  .kv .v{font-variant-numeric:tabular-nums;font-weight:600}
+  .v.big{font-size:17px;color:var(--ok)}
+  .empty{color:var(--muted);text-align:center;padding:56px 0;border:1px dashed var(--line);border-radius:12px}
+  .err{color:var(--bad);font-size:12.5px}
+  .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);
+         background:#000c;color:#fff;padding:10px 18px;border-radius:9px;font-size:13px;
+         opacity:0;pointer-events:none;transition:.22s}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .spin{display:inline-block;width:12px;height:12px;border:2px solid currentColor;
+        border-right-color:transparent;border-radius:50%;animation:r .7s linear infinite;vertical-align:-1px}
+  @keyframes r{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>API Key 管理</h1>
+    <span class="sub">充值生成的 sk- 官方 Key · 额度与用量</span>
+  </header>
+
+  <div class="bar">
+    <select id="acct">
+      <option value="2">工作区 2（576 号）</option>
+      <option value="1">工作区 1</option>
+    </select>
+    <button class="primary" id="reload">刷新列表</button>
+    <span class="sub" id="count"></span>
+  </div>
+
+  <div id="list" class="cards"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const state = { account: localStorage.getItem('keys_account') || '2', keys: [] };
+
+function toast(msg, ms = 2200) {
+  const t = $('#toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), ms);
+}
+function headers(extra) {
+  return Object.assign({ 'X-WebUI-Account': state.account }, extra || {});
+}
+async function api(path, opts) {
+  const r = await fetch(path, Object.assign({ headers: headers() }, opts || {}));
+  const txt = await r.text();
+  let data; try { data = JSON.parse(txt); } catch { data = { ok: false, error: txt.slice(0, 200) }; }
+  if (!r.ok) throw new Error(data.detail || data.error || ('HTTP ' + r.status));
+  return data;
+}
+const fmt = (v, s = '') => (v === null || v === undefined || v === '') ? '—' : (Number(v).toLocaleString(undefined, { maximumFractionDigits: 4 }) + (s ? ' ' + s : ''));
+const dt = (ts) => ts ? new Date(ts * 1000).toLocaleString('zh-CN', { hour12: false }) : '—';
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function render() {
+  const box = $('#list');
+  $('#count').textContent = state.keys.length ? `共 ${state.keys.length} 个` : '';
+  if (!state.keys.length) {
+    box.innerHTML = `<div class="empty">还没有 Key。<br><span class="sub">在「GPTay 通道 → OpenAI API 充值」跑成功一单后会自动出现在这里。</span></div>`;
+    return;
+  }
+  box.innerHTML = state.keys.map(k => {
+    const avail = k.credit_available;
+    const bad = (k.status && k.status !== 'active');
+    return `<div class="card ${bad ? 'fail' : ''}" data-id="${k.id}">
+      <div class="row1">
+        <div><span class="email">${esc(k.email)}</span>
+          ${k.plan_title ? `<span class="tag">${esc(k.plan_title)}</span>` : ''}
+          <span class="tag ${avail > 0 ? 'ok' : 'warn'}">${avail > 0 ? '有额度' : '待查询'}</span>
+        </div>
+        <div class="sub">${dt(k.created_at)}</div>
+      </div>
+      <div class="keyline">
+        <code id="k-${k.id}">${esc(k.api_key_masked || '')}</code>
+        <button data-act="reveal" data-id="${k.id}">显示完整 Key</button>
+        <button data-act="copy" data-id="${k.id}">复制</button>
+        <button data-act="quota" data-id="${k.id}">查额度</button>
+        <button class="danger" data-act="del" data-id="${k.id}">删除</button>
+      </div>
+      <div class="kv">
+        <div><div class="k">可用额度 (USD)</div><div class="v big">${fmt(avail)}</div></div>
+        <div><div class="k">已用 / 总额</div><div class="v">${fmt(k.credit_used)} / ${fmt(k.credit_granted)}</div></div>
+        <div><div class="k">充值金额</div><div class="v">${fmt(k.amount_usd, 'USD')}</div></div>
+        <div><div class="k">硬上限</div><div class="v">${fmt(k.hard_limit_usd, 'USD')}</div></div>
+        <div><div class="k">钱包余额</div><div class="v">${fmt(k.wallet_balance, 'USD')}</div></div>
+        <div><div class="k">Key 名称</div><div class="v">${esc(k.key_name || '—')}</div></div>
+        <div><div class="k">发票号</div><div class="v" style="font-size:12px">${esc(k.invoice || '—')}</div></div>
+        <div><div class="k">上次查询</div><div class="v" style="font-size:12px">${dt(k.last_check_at)}</div></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function load() {
+  try {
+    const d = await api('/api/paycore/keys?limit=300');
+    state.keys = d.keys || [];
+    render();
+  } catch (e) { toast('加载失败：' + e.message); }
+}
+
+async function reveal(id, btn) {
+  const old = btn.textContent;
+  btn.disabled = true; btn.textContent = '读取中…';
+  try {
+    const d = await api(`/api/paycore/keys/${id}?reveal=true`);
+    const plain = d.key && d.key.api_key;
+    if (plain) { $(`#k-${id}`).textContent = plain; btn.textContent = '已明文显示'; }
+  } catch (e) { toast(e.message); btn.textContent = old; }
+  finally { btn.disabled = false; }
+}
+
+async function copy(id, btn) {
+  try {
+    const d = await api(`/api/paycore/keys/${id}?reveal=true`);
+    const plain = d.key && d.key.api_key;
+    if (!plain) return toast('没有拿到完整 key');
+    await navigator.clipboard.writeText(plain);
+    toast('已复制到剪贴板');
+  } catch (e) { toast('复制失败：' + e.message); }
+}
+
+async function quota(id, btn) {
+  const old = btn.innerHTML;
+  btn.disabled = true; btn.innerHTML = '<span class="spin"></span> 登录查询中（约 1 分钟）';
+  try {
+    const d = await api(`/api/paycore/keys/${id}/quota`, { method: 'POST' });
+    if (d && d.ok === false) throw new Error(d.error || '查询失败');
+    toast(`额度：可用 ${fmt(d.credit_available)} USD`);
+    await load();
+  } catch (e) { toast('查询失败：' + e.message); }
+  finally { btn.disabled = false; btn.innerHTML = old; }
+}
+
+async function del(id) {
+  if (!confirm('删除这条 Key 记录？（不影响 OpenAI 侧的真实 key）')) return;
+  try { await api(`/api/paycore/keys/${id}`, { method: 'DELETE' }); toast('已删除'); await load(); }
+  catch (e) { toast('删除失败：' + e.message); }
+}
+
+document.addEventListener('click', (ev) => {
+  const b = ev.target.closest('button[data-act]');
+  if (!b) return;
+  const id = b.dataset.id, act = b.dataset.act;
+  if (act === 'reveal') reveal(id, b);
+  if (act === 'copy') copy(id, b);
+  if (act === 'quota') quota(id, b);
+  if (act === 'del') del(id);
+});
+$('#reload').onclick = load;
+$('#acct').value = state.account;
+$('#acct').onchange = (e) => {
+  state.account = e.target.value;
+  localStorage.setItem('keys_account', state.account);
+  load();
+};
+load();
+</script>
+</body>
+</html>
