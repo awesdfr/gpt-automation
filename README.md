@@ -4,6 +4,12 @@
 
 > 本仓库只包含代码与部署模板，**不包含任何真实密钥、账号、邮箱池、代理、卡台凭据、个人或上游身份信息、运行数据**。部署者需自行填写自己的资源。
 
+## 📘 技术说明文档
+
+项目简介、总体架构、核心业务流程、目录结构、数据存储、Linux/Windows 部署、AI Skill 与 API 概览见：
+
+- [docs/TECHNICAL_OVERVIEW.md](docs/TECHNICAL_OVERVIEW.md)
+
 ## 🤖 AI Skill：让 AI 自动部署并驱动本项目
 
 仓库内置项目 Skill：`skills/gpt-automation/SKILL.md`，以及统一 JSON CLI：
